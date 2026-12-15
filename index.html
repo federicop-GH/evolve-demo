@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listing intake prototype</title>
+<style>
+:root{--ink:#1f2933;--muted:#617080;--line:#d9e0e7;--bg:#f6f8fa;--card:#fff;--accent:#1d6b5f;--accent-soft:#e3f1ee;--warn:#9a5b00;--warn-soft:#fff3dc}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:18px 0 6px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 260px}
+input[type=text],input[type=number],textarea,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit;width:100%}
+textarea{min-height:110px;resize:vertical}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--accent)}
+button.x{padding:0 8px;line-height:1.4;border-color:var(--line);background:#fff;color:var(--muted)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.msg{margin:10px 0 0;color:var(--muted);font-size:14px}
+.msg.err{color:var(--warn)}
+.score{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.big{font-size:40px;font-weight:700;line-height:1}
+.big small{font-size:18px;font-weight:500;color:var(--muted)}
+.bar{flex:1 1 220px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.tabs{display:flex;gap:6px;margin:0 0 12px}
+.tab{background:#fff;color:var(--ink);border-color:var(--line)}
+.tab.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.check{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--warn-soft);color:var(--warn)}
+.ok .dot{background:var(--accent-soft);color:var(--accent)}
+.check b{display:block}
+.check span{color:var(--muted);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 4px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-flex;gap:4px;align-items:center;background:var(--accent-soft);border-radius:14px;padding:2px 4px 2px 10px;font-size:14px}
+.chip button{border:0;background:transparent;color:var(--accent);padding:0 6px;cursor:pointer}
+.rule{display:flex;gap:6px;margin:6px 0}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.photos figure{margin:0;position:relative}
+.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--line)}
+.photos button{position:absolute;top:4px;right:4px}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:14px;color:var(--muted);font-size:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.two{grid-template-columns:1fr}}
+.foot{color:var(--muted);font-size:13px;margin-top:24px}
+.banner{background:var(--accent-soft);border-radius:8px;padding:10px 12px;margin:0 0 12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Listing intake</h1>
+  <p class="sub">Prototype of the first version: the owner connects an existing listing, reviews what we found, and a consultant approves it. Demo data only.</p>
+
+  <section class="card">
+    <h2>1. Add the owner's existing listing</h2>
+    <div class="row">
+      <input id="url" class="grow" type="text" placeholder="Paste an Airbnb or Vrbo listing link" aria-label="Listing link">
+      <select id="sample" aria-label="Sample listing"><option value="">Or choose a sample listing</option></select>
+      <button id="pull">Pull listing</button>
+    </div>
+    <p class="hint" style="margin-top:12px">Or load a scraper export (JSON) from your computer. It is read in your browser and not uploaded anywhere.</p>
+    <input id="file" type="file" accept=".json,application/json" aria-label="Load scraper JSON">
+    <p id="status" class="msg">Choose the sample listing, then press Pull listing.</p>
+  </section>
+
+  <section id="work" hidden>
+    <section class="card">
+      <div class="score">
+        <div class="big"><span id="n">0</span> <small>of <span id="total">9</span> complete</small></div>
+        <div class="bar"><i id="fill" style="width:0%"></i></div>
+      </div>
+      <p id="scoreMsg" class="msg"></p>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button id="tabOwner" class="tab on" role="tab">Owner review</button>
+      <button id="tabCons" class="tab" role="tab">Consultant check</button>
+    </div>
+
+    <div id="ownerView">
+      <section class="card">
+        <h2>2. What we found</h2>
+        <div id="checks"></div>
+      </section>
+      <section class="card">
+        <h2>3. Review and edit</h2>
+        <p id="source" class="msg" style="margin-top:0"></p>
+        <label for="fTitle">Title</label>
+        <input id="fTitle" type="text">
+        <div class="two">
+          <div><label for="fLoc">Location</label><input id="fLoc" type="text"></div>
+          <div><label for="fType">Property type</label><input id="fType" type="text"></div>
+        </div>
+        <label for="fCap">Capacity</label>
+        <input id="fCap" type="text">
+        <label for="fDesc">Description</label>
+        <textarea id="fDesc"></textarea>
+        <label>Amenities <span id="amCount" class="hint"></span></label>
+        <div id="amenities" class="chips"></div>
+        <div class="row"><input id="amNew" class="grow" type="text" placeholder="Add an amenity"><button id="amAdd" class="ghost">Add</button></div>
+        <label>House rules</label>
+        <div id="rules"></div>
+        <div class="row"><input id="ruleNew" class="grow" type="text" placeholder="Add a house rule"><button id="ruleAdd" class="ghost">Add</button></div>
+        <label>Photos <span id="phCount" class="hint"></span></label>
+        <div id="photos"></div>
+        <div class="row"><input id="phNew" class="grow" type="text" placeholder="Add a photo by link"><button id="phAdd" class="ghost">Add</button></div>
+        <div class="two">
+          <div>
+            <label for="fPermit">Permit number</label>
+            <input id="fPermit" type="text">
+            <p class="hint">This market requires a permit. It came with the listing.</p>
+          </div>
+          <div>
+            <label for="fRate">Your usual nightly rate (USD)</label>
+            <input id="fRate" type="number" min="0" step="1" placeholder="Not shown on a public page">
+            <p id="rateHint" class="hint">Evolve's suggested rate would appear here next to yours. The pricing system is not connected in this prototype.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="consView" hidden>
+      <section class="card">
+        <h2>Consultant check</h2>
+        <p class="msg" style="margin-top:0">Three checks once the owner's review is complete. No photo booking, no editing queue, no listing writer.</p>
+        <div id="consChecks"></div>
+        <div class="row" style="margin-top:14px">
+          <button id="approve" disabled>Approve for go-live</button>
+          <span id="approveMsg" class="msg" style="margin:0"></span>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <p class="foot">Prototype for an interview case study. Nothing is saved: edits reset when the page reloads. The listing shown is a saved copy of a real listing, scraped on Dec 15, 2026, with a public guest price read from its page. The production version would read the owner's own rates through a connected account.</p>
+</main>
+
+<script>
+const SAMPLES = {
+  ballard: {
+    label: 'Ballard guesthouse (saved real listing)',
+    url: 'https://www.airbnb.com/rooms/904057',
+    data: {"title": "Seattle Mini Home with Hot Tub and Private Deck", "location": "Seattle, Washington, United States", "type": "Entire guesthouse", "capacity": "2 guests · 1 bedroom · 1 bed · 1 bath", "description": "A private mini home just for you!  Enjoy your own private deck and hot tub while staying in trendy Ballard.\n\nPlease note as of 9/15/26 Airbnb raised their fees by 15%.\n\nThe space\nA well-appointed tiny home with a huge deck all for you!\n\nConveniently located just blocks from downtown Ballard and an easy 15 minute bus ride from downtown, this quaint yet roomy space is perfect for out of town guests and vacationers.\n\nThe 250 square foot indoor space enjoys its own private large deck space with ample seating, dining area and a hot tub.\n\nIt has a mini kitchen with a 2-burner stove with a mini fridge, microwave, sink and kitchen essentials.  This includes cooking supplies like pans, plates, oil, salt and pepper etc.  We also have a Keirig Coffee Maker with a generous supply of K-Cups, light snacks and other thoughtful touches.\n\nThe bath includes a shower and a supply of toiletries (shampoo, conditioner and soap) and towels for your use.\n\nThere is a storage closet in the bath for clothes and extra linens.  If you are staying longer than three days, I will provide fresh towels and linens for you upon request.  Or anything you might need.\n\nThe bedroom loft is cozy and features a double size bed.  The ladder up to the loft is custom-made to retract from the wall for easy access.  When it is not in use, it slides flush to the wall to allow for more room in the living space.\n\nThere is a couch which can fold down to become a bed if you choose to sleep in the lower area.  There are extra linens and covers provided in the drawers of the couch.\n\nThe space is \"cozy\" so if you are tall / larger or have issues with smaller spaces the loft sleeping area may not be the right fit.  You must be able to climb a short ladder to get up and down so please be mindful of this when booking.\n\nThe space has a mini split heater & A/C.\n\nI also have a portable crib that you are welcome to use.  Just let me know.  Children under 8 are not allowed in the loft area for safety-sake.\n\nThis rental Includes Netflix as well as access to gig-speed wireless Internet.  The smart tv allows you to connect your devices for streaming.\n\nThe overall look and feel of the space is what I call, \"Modern Nautical\".  Ballard is an old fishing town that has become the culinary hot spot of Seattle.  The colors and lighting fixtures give homage to Ballard's history.\n\nThere is free on-street parking and access to one of the best neighborhoods in Seattle is just a short walk away!\n\nThere are quite a few quick service/family run (no chains) restaurants within a block from the house along with a great fruit stand and espresso shop.  Grocery and drug stores are within 5-7 blocks away.  The bus stop to a main arterial is a 1/2 block away.  A great breakfast place is only 2 blocks away.\n\nThis is a wonderful location for those of you vacationing without a rental car.  Pretty much anything you need is less than a 10-15 minute walk away.  If driving, please know that parking has become increasingly more challenging in Ballard due to growth.  Most folks find parking either on our block or the next block over.  You can use my driveway to load and unload though!\n\n We  look forward to meeting you!\n-Errin, Dermot & OJ\n\nGuest access\nHot Tub - children must be supervised at all times.\nFree Wi-Fi\nMini-Kitchen\nPrivate Deck\nFree On-Street Parking\nKeirig Coffee & Kitchen Essentials\nPrivate Entrance\n\nOther things to note\nPet-Free\nNo children left unsupervised.\n\nRegistration Details\nSTR-OPLI-19-000419", "amenities": ["Garden view", "Hair dryer", "Cleaning products", "Shampoo", "Conditioner", "Plain White body soap", "Hot water", "Essentials", "Hangers", "Bed linens", "Extra pillows and blankets", "Room-darkening shades", "Iron", "Clothing storage: closet", "TV with Netflix, Roku", "Pack ’n play/Travel crib", "AC - split type ductless system", "Heating", "Smoke alarm", "Carbon monoxide alarm", "Fire extinguisher", "First aid kit", "Wifi", "Refrigerator", "Microwave", "Cooking basics", "Dishes and silverware", "Mini fridge", "Freezer", "Stove", "Hot water kettle", "Coffee maker", "Wine glasses", "Toaster", "Kitchenette", "Dining table", "Coffee", "Private entrance", "Laundromat nearby", "Private patio or balcony", "Backyard", "Outdoor furniture", "Outdoor dining area", "Sun loungers", "Free street parking", "Private hot tub", "Smoking allowed", "Long term stays allowed", "Self check-in", "Keypad", "Housekeeping"], "amenitiesTotal": 51, "rules": ["Check in after 4:00 PM", "Check out before 12:00 PM", "Self check-in with keypad", "Up to 2 overnight guests", "No pets", "Smoking allowed outdoors only (Including vaping and e-cigarettes)", "No parties or events", "Lock up at checkout"], "photos": ["https://a0.muscache.com/im/pictures/29591410/25cb7860_original.jpg", "https://a0.muscache.com/im/pictures/29591302/31fa1b8f_original.jpg", "https://a0.muscache.com/im/pictures/29591382/66756d0f_original.jpg", "https://a0.muscache.com/im/pictures/29591252/69b8548f_original.jpg", "https://a0.muscache.com/im/pictures/29591325/807583ea_original.jpg", "https://a0.muscache.com/im/pictures/29591373/398a3266_original.jpg", "https://a0.muscache.com/im/pictures/29591454/9a409d50_original.jpg", "https://a0.muscache.com/im/pictures/29591205/c64f9573_original.jpg", "https://a0.muscache.com/im/pictures/29591441/fadee890_original.jpg", "https://a0.muscache.com/im/pictures/29591439/9ddcf054_original.jpg", "https://a0.muscache.com/im/pictures/29591354/c54e9f58_original.jpg", "https://a0.muscache.com/im/pictures/29591392/9e62890c_original.jpg", "https://a0.muscache.com/im/pictures/29591138/13c46551_original.jpg", "https://a0.muscache.com/im/pictures/hosting/Hosting-904057/original/cb6236d6-5b79-433c-ad82-d595d9a01431.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-904057/original/d1f0b914-ce5a-4873-b9c6-baf7687a9f6e.jpeg"], "photosSeen": 0, "permit": "STR-OPLI-19-000419", "rate": "", "publicPrice": "$135.33 a night ($406 for 3 nights, Feb 5 – 8, 2027)", "sourceNote": "Saved copy of a real listing, scraped Dec 15, 2026."}
+  },
+  capitolhill: {
+    label: 'Capitol Hill studio (saved real listing)',
+    url: 'https://www.airbnb.com/rooms/9580021',
+    data: {"title": "Rooftop Views | Capitol Hill Studio", "location": "Seattle, Washington, United States", "type": "Entire rental unit", "capacity": "3 guests · 1 bedroom · 1 bed · 1 bath", "description": "Welcome to your modern retreat in a historic Capitol Hill building, steps from dining and shopping! This charming studio features a cozy bedroom nook, luxurious queen bed with 1200-thread-count sheets, and a classic clawfoot tub with premium towels and bath amenities. Enjoy a fully equipped kitchen, high-speed WiFi, Smart TV with Chromecast, Tivoli Bluetooth stereo, on-site laundry, keyless entry, and beautiful rooftop views.\n\nThe space\nUnwind in the cozy bedroom nook featuring a luxurious queen bed, premium pillows, and 1200-thread-count sheets. Enjoy plush towels and quality bath amenities, including shampoo, conditioner, and bath gels. Stream your favorite shows on the Smart TV or stay connected with high-speed WiFi. The fully equipped kitchen includes a coffee maker, microwave, quality cookware, waffle maker, and more. Take in breathtaking panoramic views of Seattle’s skyline and the Olympic Mountains from the rooftop deck. Set in a beautiful historic building, this immaculate studio blends modern convenience with comfort and character\n\nGuest access\nEnjoy convenient keyless entry with personalized access codes for the building and unit. On-site laundry accepts credit cards and Apple Pay, with detergent and fabric softener provided. Guests also have access to the rooftop deck, featuring panoramic views of Seattle and the surrounding mountains. Enjoy the building’s lush community garden, along with easy access to nearby dining, shopping, and transportation.\n\nOther things to note\nThe fully equipped kitchen includes a blender, coffee maker, quality cookware, and waffle maker for easy meals and breakfast favorites. The building also sits beside a lovely community garden, bringing a touch of greenery to the neighborhood.\n\nLocated on a quiet, tree-lined street, you’re steps from Capitol Hill Station, dining, shopping, and neighborhood attractions.\n\nStreet parking is available but can be busy. A guest parking pass is provided, allowing you to bypass the standard two-hour parking limit in Seattle’s Zone 4 area, covering much of Capitol Hill. Be sure to check out our local guide for favorite neighborhood recommendations!\n\nRegistration Details\nSTR-OPLI-19-003402", "amenities": ["City skyline view", "Hair dryer", "Shampoo", "Body soap", "Hot water", "Paid washer – In building", "Paid dryer – In building", "Essentials", "Hangers", "Bed linens", "Extra pillows and blankets", "Iron", "TV with standard cable", "Crib", "Pack ’n play/Travel crib", "Children’s dinnerware", "Heating", "Smoke alarm", "Carbon monoxide alarm", "Fire extinguisher", "First aid kit", "Wifi", "Dedicated workspace", "Kitchen", "Refrigerator", "Microwave", "Cooking basics", "Dishes and silverware", "Gas stove", "Oven", "Coffee maker", "Shared patio or balcony", "Free street parking", "Luggage dropoff allowed", "Long term stays allowed", "Self check-in", "Keypad"], "amenitiesTotal": 37, "rules": ["Check in after 4:00 PM", "Check out before 11:00 AM", "Self check-in with keypad", "Up to 3 overnight guests", "No pets", "No smoking (Including vaping and e-cigarettes)", "Quiet hours (10:00 PM - 7:00 AM)", "No parties or events", "No commercial photography (Including commercial filming)", "Lock up at checkout"], "photos": ["https://a0.muscache.com/im/pictures/bf06e468-92d8-41df-bc88-e2050fd5f0de.jpg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/97b1aacf-6937-4135-85de-51b886cb8c1d.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/e68a7426-dd53-48df-8cdd-04c518f02b83.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/1f15a05d-d34b-4567-b35e-e4dea76151ca.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/7c21dfbb-b300-45bd-a26f-523b8361ae50.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/d5c072f7-eed5-4547-b013-09c7ce9d3d2f.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/e6a01e95-0ca6-4c4f-8328-98f959b55616.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/f3fc128b-3abb-474b-abff-0b23ad02ebbc.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/8c7a2ad7-8d90-43e7-86f7-984a4366e596.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/56dcf633-cba0-4d6a-8930-c8b671940caa.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/26ce79d5-f4f7-4257-bea8-e70a036933e7.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/dff99333-fc9d-42eb-bd77-e3a3e6cf7fa7.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/ec9e6c81-e522-4832-9901-5180fa5f4ecb.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/2491748e-26b5-47a3-9e2b-ab693cb15565.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/6e561ad9-917d-449e-a006-bdae925d0d3e.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/83bf5f59-e9ce-41f1-ae85-7273fdcb5a99.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/1637c230-0428-4f54-b4ae-f4c3c1eaae80.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/2eab935d-0af7-40be-9c63-e4a0df886406.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/58614dbe-8b65-415d-b1d3-df391db1aef9.jpeg", "https://a0.muscache.com/im/pictures/7f2d794c-8907-4a1d-a955-7c8065e51a28.jpg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/b16a077b-96b4-47ac-9598-b163e4550028.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/84f422f3-cdfb-44c0-9366-e1cfa255a13a.jpeg", "https://a0.muscache.com/im/pictures/eb2ecc08-bbc8-4643-9f99-fc669edc40fd.jpg", "https://a0.muscache.com/im/pictures/be192c8b-0e26-4497-a985-e6082c5d3b84.jpg", "https://a0.muscache.com/im/pictures/deaf558d-e55d-4193-8359-a35e23fe0515.jpg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/42bed753-a530-4cbb-a854-32c3eb7c0cad.jpeg", "https://a0.muscache.com/im/pictures/4c95e766-1a20-4453-a5da-55b65cd047c2.jpg", "https://a0.muscache.com/im/pictures/airflow/Hosting-9580021/original/29bfaffc-6b89-474c-a312-cd272ffccbd6.jpg", "https://a0.muscache.com/im/pictures/52d415bb-5c0b-4412-86c1-99532f056182.jpg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/2b01e19a-1c7d-46c1-9924-f260ed11ac21.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/a044f56d-1fe3-46b2-b22c-c104f2489dc6.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/de989211-240d-4e86-abbb-1b6393fbbd98.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/7b7ccfe2-a82e-4251-94dd-ef4e5e0e1f99.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/aee84333-9d03-4f2d-95fd-3e173c430d05.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/7df25ffc-e9d8-4ad7-be50-f0208767183d.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/94bdeb2b-a0e6-44db-b2f8-869891d93967.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/311dfa1a-d08f-491b-b9b7-e3d624375ce6.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/f7f09eb9-db1b-4d3a-9643-5e62832f0834.jpeg", "https://a0.muscache.com/im/pictures/hosting/Hosting-9580021/original/245d03b6-0e17-4643-9a80-c809ea167811.jpeg"], "photosSeen": 0, "permit": "STR-OPLI-19-003402", "rate": "", "publicPrice": "$166.27 a night ($499 for 3 nights, Jan 29 – Feb 1, 2027)", "sourceNote": "Saved copy of a real listing, scraped Dec 15, 2026."}
+  }
+};
+
+const $ = id => document.getElementById(id);
+function el(tag, props, kids){
+  const e = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  });
+  (kids || []).forEach(c => e.appendChild(c));
+  return e;
+}
+
+const PHOTO_MIN = 10;
+const AMENITY_MIN = 10;
+let L = null;
+let cons = { photos: false, rates: false, approved: false };
+
+function items(){
+  const photoDetail = L.photos.length
+    ? L.photos.length + ' added'
+    : (L.photosSeen ? L.photosSeen + ' seen on the page, files not read' : 'None found');
+  return [
+    { label: 'Title', ok: !!L.title.trim(), detail: L.title.trim() || 'Missing' },
+    { label: 'Location and property type', ok: !!(L.location.trim() && L.type.trim()), detail: [L.location, L.type].filter(Boolean).join(' · ') || 'Missing' },
+    { label: 'Capacity', ok: !!L.capacity.trim(), detail: L.capacity.trim() || 'Missing' },
+    { label: 'Description', ok: L.description.trim().length >= 40, detail: L.description.trim() ? L.description.trim().length + ' characters' : 'Missing' },
+    { label: 'Amenities (at least ' + AMENITY_MIN + ')', ok: L.amenities.length >= AMENITY_MIN, detail: L.amenities.length + ' read' + (L.amenitiesTotal ? ' of ' + L.amenitiesTotal + ' on the listing' : '') },
+    { label: 'House rules', ok: L.rules.length >= 1, detail: L.rules.length + ' rules' },
+    { label: 'Photos (at least ' + PHOTO_MIN + ')', ok: L.photos.length >= PHOTO_MIN, detail: photoDetail },
+    { label: 'Permit number', ok: !!L.permit.trim(), detail: L.permit.trim() || 'Needed in this market' },
+    { label: 'Your usual nightly rate', ok: Number(L.rate) > 0, detail: Number(L.rate) > 0 ? '$' + Number(L.rate) + ' a night' : 'Not on a public page. Enter it below.' }
+  ];
+}
+
+function renderScore(){
+  const list = items();
+  const done = list.filter(i => i.ok).length;
+  $('n').textContent = done;
+  $('total').textContent = list.length;
+  $('fill').style.width = Math.round(done / list.length * 100) + '%';
+  const missing = list.filter(i => !i.ok).map(i => i.label.replace(/ \(at least \d+\)/, ''));
+  $('scoreMsg').textContent = missing.length
+    ? missing.length + (missing.length === 1 ? ' item' : ' items') + ' to go: ' + missing.join(', ') + '.'
+    : 'All items are in. The listing can go to the consultant check.';
+  const box = $('checks');
+  box.innerHTML = '';
+  list.forEach(i => {
+    box.appendChild(el('div', { class: 'check' + (i.ok ? ' ok' : '') }, [
+      el('div', { class: 'dot', text: i.ok ? '✓' : '!' }),
+      el('div', {}, [el('b', { text: i.label }), el('span', { text: i.detail })])
+    ]));
+  });
+  renderConsultant(done === list.length);
+}
+
+function renderConsultant(ownerDone){
+  const box = $('consChecks');
+  box.innerHTML = '';
+  const rows = [
+    { label: 'Owner review is complete', auto: true, ok: ownerDone, detail: ownerDone ? 'All 9 items are in' : 'Waiting on the owner' },
+    { label: 'Photos are good enough', key: 'photos', ok: cons.photos, detail: L.photos.length + ' photos. If they fail, the owner gets the normal shoot.' },
+    { label: 'Permit number is there', auto: true, ok: !!L.permit.trim(), detail: L.permit.trim() || 'Missing' },
+    { label: 'Rates are reviewed', key: 'rates', ok: cons.rates, detail: Number(L.rate) > 0 ? "Owner's rate: $" + Number(L.rate) : 'Owner has not entered a rate' }
+  ];
+  rows.forEach(r => {
+    const left = r.auto
+      ? el('div', { class: 'dot', text: r.ok ? '✓' : '!' })
+      : el('input', { type: 'checkbox', 'aria-label': r.label, onchange: ev => { cons[r.key] = ev.target.checked; renderConsultant(ownerDone); } });
+    if (!r.auto && r.ok) left.checked = true;
+    box.appendChild(el('div', { class: 'check' + (r.ok ? ' ok' : '') }, [
+      left,
+      el('div', {}, [el('b', { text: r.label }), el('span', { text: r.detail })])
+    ]));
+  });
+  const ready = rows.every(r => r.ok);
+  $('approve').disabled = !ready || cons.approved;
+  $('approveMsg').textContent = cons.approved ? 'Approved. The listing goes live.' : (ready ? '' : 'Complete every check to approve.');
+}
+
+function renderChips(){
+  const box = $('amenities');
+  box.innerHTML = '';
+  L.amenities.forEach((a, i) => box.appendChild(el('span', { class: 'chip' }, [
+    document.createTextNode(a),
+    el('button', { type: 'button', 'aria-label': 'Remove ' + a, text: '×', onclick: () => { L.amenities.splice(i, 1); renderChips(); renderScore(); } })
+  ])));
+  $('amCount').textContent = '(' + L.amenities.length + (L.amenitiesTotal ? ' of ' + L.amenitiesTotal + ' read from the page' : '') + ')';
+}
+
+function renderRules(){
+  const box = $('rules');
+  box.innerHTML = '';
+  L.rules.forEach((r, i) => {
+    const inp = el('input', { type: 'text', 'aria-label': 'House rule ' + (i + 1) });
+    inp.value = r;
+    inp.addEventListener('input', () => { L.rules[i] = inp.value; renderScore(); });
+    box.appendChild(el('div', { class: 'rule' }, [inp, el('button', { type: 'button', class: 'x', 'aria-label': 'Remove rule', text: '×', onclick: () => { L.rules.splice(i, 1); renderRules(); renderScore(); } })]));
+  });
+}
+
+function renderPhotos(){
+  const box = $('photos');
+  box.innerHTML = '';
+  $('phCount').textContent = '(' + L.photos.length + ' added, at least ' + PHOTO_MIN + ' needed)';
+  if (!L.photos.length) {
+    box.appendChild(el('div', { class: 'empty', text: (L.photosSeen ? L.photosSeen + ' photos were seen on the public page, but their files cannot be read from it. ' : '') + 'A scraper or a connected account brings the full set. You can add photos by link below.' }));
+    return;
+  }
+  const grid = el('div', { class: 'photos' });
+  L.photos.forEach((u, i) => grid.appendChild(el('figure', {}, [
+    el('img', { src: u, alt: 'Listing photo ' + (i + 1), loading: 'lazy' }),
+    el('button', { type: 'button', class: 'x', 'aria-label': 'Remove photo', text: '×', onclick: () => { L.photos.splice(i, 1); renderPhotos(); renderScore(); } })
+  ])));
+  box.appendChild(grid);
+}
+
+function bind(id, key){
+  const f = $(id);
+  f.value = L[key] || '';
+  f.oninput = () => { L[key] = f.value; renderScore(); };
+}
+
+function showListing(){
+  $('work').hidden = false;
+  cons = { photos: false, rates: false, approved: false };
+  $('source').textContent = (L.sourceNote || 'Read from the public listing page on Dec 15, 2026.') + ' Everything below can be edited.';
+  $('rateHint').textContent = "Evolve's suggested rate would appear here next to yours. The pricing system is not connected in this prototype." +
+    (L.publicPrice ? ' A public guest price was found: ' + L.publicPrice + '. It is the all-in price a guest pays, so it is not your rate.' : '');
+  bind('fTitle', 'title'); bind('fLoc', 'location'); bind('fType', 'type'); bind('fCap', 'capacity');
+  bind('fDesc', 'description'); bind('fPermit', 'permit'); bind('fRate', 'rate');
+  renderChips(); renderRules(); renderPhotos(); renderScore();
+}
+
+function setTab(owner){
+  $('ownerView').hidden = !owner;
+  $('consView').hidden = owner;
+  $('tabOwner').classList.toggle('on', owner);
+  $('tabCons').classList.toggle('on', !owner);
+}
+
+// Maps one item of a scraper export (Apify Airbnb listing actor) to the page's listing shape.
+// Host details are left out on purpose.
+function mapScraped(j){
+  const s = v => (typeof v === 'string' ? v.trim() : '');
+  const rules = [];
+  (j.houseRulesGrouped || []).forEach(g => {
+    if (/additional/i.test(g.title || '')) return;
+    (g.items || []).forEach(i => rules.push(s(i.title) + (s(i.subtitle) ? ' (' + s(i.subtitle) + ')' : '')));
+  });
+  if (!rules.length) (j.houseRules || []).forEach(i => rules.push(s(i.title)));
+  const am = (j.amenities || []).filter(a => a && a.available && s(a.title)).map(a => s(a.title));
+  const photos = (j.photos || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0)).map(p => p.url).filter(Boolean);
+  let permit = '';
+  const lic = (j.propertyLicenses || [])[0];
+  if (lic) permit = s(typeof lic === 'string' ? lic : (lic.number || lic.title || ''));
+  if (!permit) {
+    const m = /Registration Details\s*([A-Za-z0-9][A-Za-z0-9\-\/]+)/.exec(j.description || '');
+    if (m) permit = m[1];
+  }
+  const cap = [
+    j.personCapacity ? j.personCapacity + ' guests' : '',
+    j.bedrooms != null ? j.bedrooms + (j.bedrooms === 1 ? ' bedroom' : ' bedrooms') : '',
+    j.beds != null ? j.beds + (j.beds === 1 ? ' bed' : ' beds') : '',
+    j.bathrooms != null ? j.bathrooms + (j.bathrooms === 1 ? ' bath' : ' baths') : ''
+  ].filter(Boolean).join(' · ');
+  const nightly = Number(j.pricePerNightAmount);
+  const total = Number(j.priceAmount), nights = Number(j.nights);
+  const priceText = nightly > 0
+    ? '$' + nightly.toFixed(2) + ' a night' + (total > 0 && nights > 0 ? ' ($' + total + ' for ' + nights + ' nights' + (j.selectedDates ? ', ' + j.selectedDates : '') + ')' : '')
+    : '';
+  return {
+    title: s(j.title),
+    location: s(j.locationSubtitle),
+    type: s(j.propertyType),
+    capacity: cap,
+    description: s(j.description),
+    amenities: am,
+    amenitiesTotal: am.length,
+    rules: rules.filter(Boolean),
+    photos: photos,
+    photosSeen: 0,
+    permit: permit,
+    rate: '',
+    publicPrice: priceText,
+    sourceNote: 'Loaded from a scraper export' + (j.scrapedAt ? ' (scraped ' + String(j.scrapedAt).slice(0, 10) + ')' : '') + '.'
+  };
+}
+
+function loadFile(f){
+  const status = $('status');
+  status.className = 'msg';
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const raw = JSON.parse(r.result);
+      const j = Array.isArray(raw) ? raw[0] : raw;
+      if (!j || typeof j !== 'object' || !j.title) throw new Error('no listing found');
+      L = mapScraped(j);
+      $('url').value = j.canonicalUrl || j.finalUrl || j.url || '';
+      showListing();
+      status.textContent = 'Loaded "' + L.title + '". ' + items().filter(i => i.ok).length + ' of ' + items().length + ' items found.';
+    } catch (e) {
+      status.className = 'msg err';
+      status.textContent = 'That file could not be read as a listing export (' + e.message + ').';
+    }
+  };
+  r.readAsText(f);
+}
+$('file').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function roomId(u){ const m = /rooms\/(\d+)/.exec(u || ''); return m ? m[1] : ''; }
+
+function findSample(){
+  const chosen = $('sample').value;
+  if (chosen && SAMPLES[chosen]) return SAMPLES[chosen];
+  const id = roomId($('url').value);
+  return Object.values(SAMPLES).find(s => id && roomId(s.url) === id) || null;
+}
+
+function pull(){
+  const s = findSample();
+  const status = $('status');
+  status.className = 'msg';
+  if (!s) {
+    status.className = 'msg err';
+    status.textContent = $('url').value.trim()
+      ? 'Live pull is switched off in this demo. Choose the sample listing instead.'
+      : 'Paste a listing link or choose the sample listing.';
+    return;
+  }
+  $('url').value = s.url;
+  $('pull').disabled = true;
+  status.textContent = 'Pulling the listing…';
+  setTimeout(() => {
+    L = JSON.parse(JSON.stringify(s.data));
+    showListing();
+    status.textContent = 'Found ' + items().filter(i => i.ok).length + ' of ' + items().length + ' items. Review the rest below.';
+    $('pull').disabled = false;
+  }, 900);
+}
+
+Object.entries(SAMPLES).forEach(([k, s]) => $('sample').appendChild(el('option', { value: k, text: s.label })));
+$('sample').addEventListener('change', () => { const s = SAMPLES[$('sample').value]; if (s) $('url').value = s.url; });
+$('pull').addEventListener('click', pull);
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') pull(); });
+$('tabOwner').addEventListener('click', () => setTab(true));
+$('tabCons').addEventListener('click', () => setTab(false));
+$('approve').addEventListener('click', () => { cons.approved = true; renderScore(); });
+
+function addTo(inputId, list, redraw){
+  const v = $(inputId).value.trim();
+  if (!v || !L) return;
+  L[list].push(v);
+  $(inputId).value = '';
+  redraw(); renderScore();
+}
+$('amAdd').addEventListener('click', () => addTo('amNew', 'amenities', renderChips));
+$('ruleAdd').addEventListener('click', () => addTo('ruleNew', 'rules', renderRules));
+$('phAdd').addEventListener('click', () => addTo('phNew', 'photos', renderPhotos));
+['amNew', 'ruleNew', 'phNew'].forEach((id, i) => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') [$('amAdd'), $('ruleAdd'), $('phAdd')][i].click(); }));
+</script>
+</body>
+</html>
