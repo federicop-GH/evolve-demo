@@ -62,7 +62,7 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
 .rate{display:flex;align-items:center;gap:8px;margin-top:10px}
 .rate>span:first-child{font-size:20px;font-weight:700;color:var(--teal)}
 .rate input{max-width:140px;font-size:20px;font-weight:700}
-.prefill{margin:10px 0 0;font-size:13px;color:var(--muted)}.prefill .tag2{display:inline-block;font-size:11px;font-weight:600;background:#e8f0ce;color:#41520f;border-radius:10px;padding:2px 8px;margin-right:4px}
+.suggest{display:flex;gap:10px;align-items:flex-start;background:#EEF5F3;border:1px solid var(--mist);border-left:4px solid var(--teal);border-radius:12px;padding:12px 14px;margin-top:12px}.suggest .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;font-style:italic;font-family:Georgia,serif}.suggest b{display:block;color:var(--teal);font-size:15px}.suggest span{font-size:13px;color:var(--muted)}.suggest button{margin-top:6px;padding:4px 10px;font-size:13px;background:#fff;color:var(--teal);border-color:var(--mist)}
 .bar{position:sticky;bottom:0;background:linear-gradient(to top,var(--cream) 78%,rgba(246,247,242,0));padding:18px 16px 14px;margin-top:6px}
 .live{text-align:center;padding:12px 0 4px}
 .tick{width:72px;height:72px;border-radius:50%;background:var(--lime);color:var(--teal);display:grid;place-items:center;font-size:38px;font-weight:700;margin:6px auto 16px}
@@ -103,8 +103,8 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
     <div class="card">
       <h2>Nightly rate</h2>
       <p class="hint" style="margin:6px 0 0">What guests pay per night, before fees and taxes.</p>
+      <div id="rateNote" class="suggest" role="note"></div>
       <div class="rate"><span>$</span><input id="rate" type="number" min="0" step="1" aria-label="Nightly rate in USD" placeholder="0" value="100" aria-describedby="rateNote"><span class="hint">per night</span></div>
-      <p id="rateNote" class="prefill"><span class="tag2">Suggested</span> Prefilled by Evolve’s pricing model. You can change it.</p>
     </div>
   </section>
 
@@ -165,7 +165,13 @@ function el(tag, props, kids){
   return e;
 }
 
-const PRE = '<span class="tag2">Suggested</span> Prefilled by Evolve’s pricing model. You can change it.';
+const SUG = 100;
+function rateNote(){
+  const v = Number($('rate').value), box = $('rateNote');
+  if (v === SUG) box.innerHTML = '<div class="i">i</div><div><b>Suggested by Evolve: $' + SUG + ' per night</b><span>Our pricing model filled this in for you. You can change it.</span></div>';
+  else box.innerHTML = '<div class="i">i</div><div><b>Evolve suggested $' + SUG + ' per night</b><span>You set your own rate.</span><br><button type="button" id="useSug">Use $' + SUG + '</button></div>';
+  const u = $('useSug'); if (u) u.onclick = () => { $('rate').value = SUG; rateNote(); refresh(); };
+}
 let L = null, pick = null, photoOk = false;
 const open = { photos: false, text: false, details: false, amenities: false, rules: false };
 const editing = {};
@@ -199,7 +205,7 @@ $('dlgYes').addEventListener('click', () => {
     L = JSON.parse(JSON.stringify(SAMPLES[pick].data));
     photoOk = false;
     Object.keys(open).forEach(k => { open[k] = false; editing[k] = false; });
-    $('rate').value = '100'; $('rateNote').innerHTML = PRE;
+    $('rate').value = SUG; rateNote();
     $('pullMsg').textContent = '';
     $('pull').disabled = !$('auth').checked;
     renderSections();
@@ -351,7 +357,7 @@ function refresh(){
   if (!(rate > 0)) needs.push('enter your nightly rate');
   $('send').disabled = needs.length > 0;
 }
-$('rate').addEventListener('input', () => { $('rateNote').innerHTML = $('rate').value === '100' ? PRE : 'You changed the suggested rate of $100.'; refresh(); });
+$('rate').addEventListener('input', () => { rateNote(); refresh(); });
 
 $('send').addEventListener('click', () => {
   $('sumTitle').textContent = L.title;
