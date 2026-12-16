@@ -62,6 +62,7 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
 .rate{display:flex;align-items:center;gap:8px;margin-top:10px}
 .rate>span:first-child{font-size:20px;font-weight:700;color:var(--teal)}
 .rate input{max-width:140px;font-size:20px;font-weight:700}
+.prefill{margin:10px 0 0;font-size:13px;color:var(--muted)}.prefill .tag2{display:inline-block;font-size:11px;font-weight:600;background:#e8f0ce;color:#41520f;border-radius:10px;padding:2px 8px;margin-right:4px}
 .bar{position:sticky;bottom:0;background:linear-gradient(to top,var(--cream) 78%,rgba(246,247,242,0));padding:18px 16px 14px;margin-top:6px}
 .live{text-align:center;padding:12px 0 4px}
 .tick{width:72px;height:72px;border-radius:50%;background:var(--lime);color:var(--teal);display:grid;place-items:center;font-size:38px;font-weight:700;margin:6px auto 16px}
@@ -85,7 +86,7 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
 
   <section id="s1" class="card">
     <h1>Get your Airbnb listing on Evolve</h1>
-    <p>We import your photos, description, amenities and house rules. You check them, set your rate and go live.</p>
+    <p>We import your photos, description, amenities and house rules. You check them, confirm your rate and go live.</p>
     <label class="check"><input type="checkbox" id="auth"><span>I authorize Evolve to read my Airbnb listing.</span></label>
     <button id="pull" class="cta" disabled>Authorize and import my listing</button>
     <p id="pullMsg" class="hint" style="margin:12px 0 0"></p>
@@ -94,7 +95,7 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
   <section id="s2" hidden>
     <div class="card" style="padding:16px 18px">
       <h1 style="font-size:22px">Check your listing</h1>
-      <p class="hint" style="margin:0">Confirm your photos and set your rate to go live.</p>
+      <p class="hint" style="margin:0">Confirm your photos and check your rate to go live.</p>
       <div class="prog"><i id="scoreBar"></i></div>
       <div class="srow"><span id="scoreTxt">0 of 6 done</span></div>
     </div>
@@ -102,7 +103,8 @@ ul.rules{margin:12px 0 0;padding-left:20px;font-size:15px}
     <div class="card">
       <h2>Nightly rate</h2>
       <p class="hint" style="margin:6px 0 0">What guests pay per night, before fees and taxes.</p>
-      <div class="rate"><span>$</span><input id="rate" type="number" min="0" step="1" aria-label="Nightly rate in USD" placeholder="0"><span class="hint">per night</span></div>
+      <div class="rate"><span>$</span><input id="rate" type="number" min="0" step="1" aria-label="Nightly rate in USD" placeholder="0" value="100" aria-describedby="rateNote"><span class="hint">per night</span></div>
+      <p id="rateNote" class="prefill"><span class="tag2">Suggested</span> Prefilled by Evolve’s pricing model. You can change it.</p>
     </div>
   </section>
 
@@ -163,6 +165,7 @@ function el(tag, props, kids){
   return e;
 }
 
+const PRE = '<span class="tag2">Suggested</span> Prefilled by Evolve’s pricing model. You can change it.';
 let L = null, pick = null, photoOk = false;
 const open = { photos: false, text: false, details: false, amenities: false, rules: false };
 const editing = {};
@@ -196,7 +199,7 @@ $('dlgYes').addEventListener('click', () => {
     L = JSON.parse(JSON.stringify(SAMPLES[pick].data));
     photoOk = false;
     Object.keys(open).forEach(k => { open[k] = false; editing[k] = false; });
-    $('rate').value = '';
+    $('rate').value = '100'; $('rateNote').innerHTML = PRE;
     $('pullMsg').textContent = '';
     $('pull').disabled = !$('auth').checked;
     renderSections();
@@ -348,7 +351,7 @@ function refresh(){
   if (!(rate > 0)) needs.push('enter your nightly rate');
   $('send').disabled = needs.length > 0;
 }
-$('rate').addEventListener('input', refresh);
+$('rate').addEventListener('input', () => { $('rateNote').innerHTML = $('rate').value === '100' ? PRE : 'You changed the suggested rate of $100.'; refresh(); });
 
 $('send').addEventListener('click', () => {
   $('sumTitle').textContent = L.title;
